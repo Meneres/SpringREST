@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>User Page - REST API</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
+  <style>
+    body { background-color: #f8f9fa; }
+    .user-card { box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15); }
+    .toast-container {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      z-index: 9999;
+    }
+  </style>
+</head>
+<body>
+<!-- Контейнер для уведомлений -->
+<div class="toast-container" id="toastContainer"></div>
+
+<!-- Навигация -->
+<nav class="navbar navbar-expand-lg navbar-dark bg-success">
+  <div class="container">
+    <a class="navbar-brand" href="#">
+      <i class="bi bi-person-circle"></i> User Panel - REST
+    </a>
+    <div class="d-flex align-items-center">
+      <span class="navbar-text me-3" id="currentUserInfo">
+        <i class="bi bi-person-circle"></i>
+        Loading user info...
+      </span>
+             <a href="/user" class="btn btn-outline-light btn-sm me-2">
+         <i class="bi bi-gear"></i> Classic Version
+       </a>
+       <form th:action="@{/logout}" method="post" class="d-inline">
+         <button type="submit" class="btn btn-outline-light btn-sm">
+           <i class="bi bi-box-arrow-right"></i> Logout
+         </button>
+       </form>
+    </div>
+  </div>
+</nav>
+
+<!-- Основной контент -->
+<div class="container mt-4">
+  <div class="row justify-content-center">
+    <div class="col-md-8">
+      <div class="card user-card">
+        <div class="card-header bg-success text-white">
+          <h3 class="mb-0">
+            <i class="bi bi-person-badge"></i> User Information
+          </h3>
+        </div>
+        <div class="card-body">
+          <div id="loadingSpinner" class="text-center">
+            <div class="spinner-border text-success" role="status">
+              <span class="visually-hidden">Loading...</span>
+            </div>
+            <p class="mt-2">Loading user information...</p>
+          </div>
+          
+          <div id="userInfo" style="display: none;">
+            <div class="row">
+              <div class="col-md-6">
+                <h5><i class="bi bi-person"></i> Personal Information</h5>
+                <table class="table table-borderless">
+                  <tr>
+                    <td><strong>ID:</strong></td>
+                    <td id="userId"></td>
+                  </tr>
+                  <tr>
+                    <td><strong>First Name:</strong></td>
+                    <td id="userFirstName"></td>
+                  </tr>
+                  <tr>
+                    <td><strong>Last Name:</strong></td>
+                    <td id="userLastName"></td>
+                  </tr>
+                  <tr>
+                    <td><strong>Age:</strong></td>
+                    <td id="userAge"></td>
+                  </tr>
+                </table>
+              </div>
+              <div class="col-md-6">
+                <h5><i class="bi bi-envelope"></i> Contact Information</h5>
+                <table class="table table-borderless">
+                  <tr>
+                    <td><strong>Email:</strong></td>
+                    <td id="userEmail"></td>
+                  </tr>
+                  <tr>
+                    <td><strong>Username:</strong></td>
+                    <td id="userUsername"></td>
+                  </tr>
+                  <tr>
+                    <td><strong>Roles:</strong></td>
+                    <td id="userRoles"></td>
+                  </tr>
+                </table>
+              </div>
+            </div>
+            
+            <div class="mt-4">
+              <h5><i class="bi bi-shield-check"></i> Account Status</h5>
+              <div class="row">
+                <div class="col-md-6">
+                  <div class="alert alert-success">
+                    <i class="bi bi-check-circle"></i> Account is active
+                  </div>
+                </div>
+                <div class="col-md-6">
+                  <div class="alert alert-info">
+                    <i class="bi bi-clock"></i> Last login: <span id="lastLogin">Just now</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          
+          <div id="errorMessage" class="alert alert-danger" style="display: none;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+// Глобальные переменные
+let currentUser = null;
+
+// Инициализация при загрузке страницы
+document.addEventListener('DOMContentLoaded', function() {
+    loadCurrentUser();
+});
+
+// Показать уведомление
+function showToast(message, type = 'success') {
+    const toastContainer = document.getElementById('toastContainer');
+    const toast = document.createElement('div');
+    toast.className = `toast align-items-center text-white bg-${type} border-0`;
+    toast.setAttribute('role', 'alert');
+    toast.setAttribute('aria-live', 'assertive');
+    toast.setAttribute('aria-atomic', 'true');
+
+    toast.innerHTML = `
+        <div class="d-flex">
+            <div class="toast-body">
+                ${message}
+            </div>
+            <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+        </div>
+    `;
+
+    toastContainer.appendChild(toast);
+    const bsToast = new bootstrap.Toast(toast);
+    bsToast.show();
+
+    // Удалить toast после скрытия
+    toast.addEventListener('hidden.bs.toast', function() {
+        toast.remove();
+    });
+}
+
+// Показать ошибку
+function showError(message) {
+    const errorDiv = document.getElementById('errorMessage');
+    errorDiv.textContent = message;
+    errorDiv.style.display = 'block';
+    
+    // Скрыть спиннер загрузки
+    document.getElementById('loadingSpinner').style.display = 'none';
+}
+
+// Загрузка текущего пользователя
+async function loadCurrentUser() {
+    try {
+        const response = await fetch('/api/current-user');
+        if (response.ok) {
+            currentUser = await response.json();
+            updateCurrentUserInfo();
+            displayUserInfo();
+        } else {
+            showError('Failed to load user information');
+        }
+    } catch (error) {
+        console.error('Error loading current user:', error);
+        showError('Failed to load user information');
+    }
+}
+
+// Обновление информации о текущем пользователе в навигации
+function updateCurrentUserInfo() {
+    if (currentUser) {
+        const roles = currentUser.roles.map(role => role.name.replace('ROLE_', '')).join(', ');
+        document.getElementById('currentUserInfo').innerHTML = `
+            <i class="bi bi-person-circle"></i>
+            ${currentUser.email} (${roles})
+        `;
+    }
+}
+
+// Отображение информации о пользователе
+function displayUserInfo() {
+    if (!currentUser) {
+        showError('No user information available');
+        return;
+    }
+
+    // Скрыть спиннер загрузки
+    document.getElementById('loadingSpinner').style.display = 'none';
+    
+    // Показать информацию о пользователе
+    document.getElementById('userInfo').style.display = 'block';
+    
+    // Заполнить данные
+    document.getElementById('userId').textContent = currentUser.id;
+    document.getElementById('userFirstName').textContent = currentUser.firstName || 'Not specified';
+    document.getElementById('userLastName').textContent = currentUser.lastName || 'Not specified';
+    document.getElementById('userAge').textContent = currentUser.age || 'Not specified';
+    document.getElementById('userEmail').textContent = currentUser.email || 'Not specified';
+    document.getElementById('userUsername').textContent = currentUser.username || 'Not specified';
+    
+    // Отобразить роли
+    const rolesHtml = currentUser.roles.map(role => 
+        `<span class="badge me-1 ${role.name === 'ROLE_ADMIN' ? 'bg-primary' : 'bg-secondary'}">
+            ${role.name.replace('ROLE_', '')}
+        </span>`
+    ).join('');
+    document.getElementById('userRoles').innerHTML = rolesHtml || 'No roles assigned';
+    
+    // Показать уведомление об успешной загрузке
+    showToast('User information loaded successfully');
+}
+</script>
+</body>
+</html>
